@@ -1,0 +1,6 @@
+.DS_Store
+app/notas/
+nginx/
+*.tar
+sbom.json
+cosign.key
