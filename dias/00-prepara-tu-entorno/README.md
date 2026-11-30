@@ -11,7 +11,7 @@ Te recomendamos Codespaces, porque abre todo listo en tu navegador. También pue
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/codeanding/adviento-containers)
 
-Haz click en el botón y espera unos 2 minutos. El Codespace trae el repo del Adviento, Docker, `kind`, `kubectl` (también como `k`, el atajo que usan los ejercicios) y el CLI `codeanding`. Cuando veas la terminal, sigue con el paso 2.
+Haz clic en el botón y espera unos 2 minutos. El Codespace trae el repo del Adviento, Docker, `kind`, `kubectl` (también como `k`, el atajo que usan los ejercicios) y el CLI `codeanding`. Cuando veas la terminal, sigue con el paso 2.
 
 > [!TIP]
 > Tu cuenta de GitHub te da unas 60 horas gratis al mes. Usa el mismo Codespace todo el mes (lo encuentras en [github.com/codespaces](https://github.com/codespaces)) y detenlo cuando termines cada día.
@@ -37,7 +37,7 @@ source ~/.zshrc
 En Linux, usa `~/.bashrc` en lugar de `~/.zshrc`.
 
 > [!IMPORTANT]
-> Revisa que `kubectl version --client` diga `v1.37`. Docker Desktop y OrbStack traen su propio `kubectl`, a veces más antiguo, y puede ser el que se esté usando (lo ves con `which kubectl`).
+> Revisa que la salida de `kubectl version --client` muestre `v1.37`. Docker Desktop y OrbStack traen su propio `kubectl`, a veces más antiguo, y puede ser el que se esté usando (lo ves con `which kubectl`).
 
 #### Killercoda
 
@@ -85,7 +85,7 @@ NAME                 STATUS   ROLES           AGE   VERSION
 kind-control-plane   Ready    control-plane   40s   v1.37.0
 ```
 
-Si la salida de `kind create cluster` es que el cluster ya existe, usa ese mismo y asegúrate de estar apuntando a él con `kubectl config use-context kind-kind`. Así tus comandos nunca van a otro cluster, por ejemplo uno del trabajo.
+Si la salida de `kind create cluster` muestra que el cluster ya existe, usa ese mismo y asegúrate de estar apuntando a él con `kubectl config use-context kind-kind`. Así tus comandos nunca van a otro cluster, por ejemplo uno del trabajo.
 
 #### Killercoda
 
@@ -106,11 +106,11 @@ Tienes que ver `controlplane` y `node01` en `Ready`.
 codeanding verify 0
 ```
 
-Revisa Docker, la versión de `kubectl` y tu cluster. Si algo falla, en la salida vas a ver qué corregir.
+El CLI revisa Docker, la versión de `kubectl` y tu cluster. Si algo falla, en la salida vas a ver qué corregir.
 
 ## Cada día, antes de empezar
 
-Cada día a medianoche llega la carpeta del día al repo. Antes de empezar, entra a la carpeta del repo y tráela con:
+Cada día a medianoche, hora de Chile, llega la carpeta del día al repo. Antes de empezar, entra a la carpeta del repo y tráela con:
 
 ```bash
 git pull

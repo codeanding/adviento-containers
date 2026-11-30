@@ -2,9 +2,9 @@
 
 24 días de containers en español, del 1 al 24 de diciembre.
 
-Cada día trae un concepto y un ejercicio de 10 a 15 minutos. Partimos por qué es un contenedor de verdad (spoiler: un proceso con límites) y terminamos con un cluster de Kubernetes, Gateway API y containers en AWS.
+Cada día trae un concepto y un ejercicio de 10 a 15 minutos. Empezamos por lo que es de verdad un contenedor, un proceso con límites, y terminamos con un cluster de Kubernetes, Gateway API y containers en AWS.
 
-No es un curso para quien nunca vio Docker, pero tampoco hace falta ser experta. Si ya usas `docker run` y quieres entender qué pasa por debajo, o vas camino a la CKA, este reto es para ti. Y si quieres más, cada día tiene un **reto extra** que sí es un desafío.
+No es un curso para quien nunca vio Docker, pero tampoco hace falta mucha experiencia. Si ya usas `docker run` y quieres entender qué pasa por debajo, o vas camino a la CKA, este reto es para ti. Y si quieres más, cada día tiene un **reto extra** que sí es un desafío.
 
 Todo se puede hacer **gratis**.
 
