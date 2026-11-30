@@ -125,7 +125,7 @@ Sin cuenta, Docker Hub limita las descargas, y en Codespaces o Killercoda la IP 
 ## ¿Y ahora?
 
 - El martes 1 de diciembre se abre el **Día 1: qué es un contenedor**.
-- Si algo falló, cuéntalo en el [hilo del Día 0](https://github.com/codeanding/adviento-containers/discussions).
+- Si algo falló, cuéntalo en el [hilo del Día 0](https://github.com/codeanding/adviento-containers/discussions/1).
 - Comparte que estás dentro con `#AdvientoContainers`.
 
 ## Para seguir aprendiendo
