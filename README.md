@@ -62,7 +62,7 @@ Abre un hilo en [Discussions](https://github.com/codeanding/adviento-containers/
 
 ## Apoya el Adviento
 
-El reto es gratis y lo seguirá siendo. Si quieres apoyar el premio o los costos de la plataforma, puedes aportar lo que quieras en [Ko-fi](https://ko-fi.com/julissarparco).
+Este reto es y seguirá siendo gratuito. Si te gusta el proyecto, puedes [invitarme un café](https://ko-fi.com/julissarparco) y ayudar a cubrir los costos de la plataforma.
 
 ---
 
