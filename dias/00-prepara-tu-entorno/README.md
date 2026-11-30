@@ -85,7 +85,7 @@ NAME                 STATUS   ROLES           AGE   VERSION
 kind-control-plane   Ready    control-plane   40s   v1.37.0
 ```
 
-Si `kind create cluster` dice que el cluster ya existe, usa ese mismo y asegúrate de estar apuntando a él con `kubectl config use-context kind-kind`. Así tus comandos nunca van a otro cluster, por ejemplo uno del trabajo.
+Si la salida de `kind create cluster` es que el cluster ya existe, usa ese mismo y asegúrate de estar apuntando a él con `kubectl config use-context kind-kind`. Así tus comandos nunca van a otro cluster, por ejemplo uno del trabajo.
 
 #### Killercoda
 
@@ -98,7 +98,7 @@ k get nodes
 Tienes que ver `controlplane` y `node01` en `Ready`.
 <!-- /tabs -->
 
-`k get nodes` lista los nodos del cluster, que son las máquinas donde van a correr tus contenedores. En tu computador o en Killercoda, si dice `command not found: k`, vuelve a crear el alias del paso 1.
+`k get nodes` lista los nodos del cluster, que son las máquinas donde van a correr tus contenedores. En tu computador o en Killercoda, si la salida es `command not found: k`, vuelve a crear el alias del paso 1.
 
 ## 4. Verifica
 
@@ -106,7 +106,7 @@ Tienes que ver `controlplane` y `node01` en `Ready`.
 codeanding verify 0
 ```
 
-Revisa Docker, la versión de `kubectl` y tu cluster. Si algo falla, te dice qué corregir.
+Revisa Docker, la versión de `kubectl` y tu cluster. Si algo falla, en la salida vas a ver qué corregir.
 
 ## Cada día, antes de empezar
 
