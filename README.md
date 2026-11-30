@@ -52,9 +52,17 @@ Todo se puede hacer **gratis**.
 
 Los ejercicios usan **Kubernetes 1.37**, la misma versión de la CKA hoy. Aunque salga la 1.38 a mitad de mes, el reto se queda en la 1.37.
 
+## Premio
+
+Entre todas las personas que consigan la insignia (18 de los 24 días, hasta el 31 de diciembre), vamos a sortear un voucher para la certificación KCNA. El sorteo es el sábado 2 de enero de 2027. Los detalles están en [adviento.codeanding.com](https://adviento.codeanding.com/como-funciona#premio).
+
 ## Dudas
 
 Abre un hilo en [Discussions](https://github.com/codeanding/adviento-containers/discussions). Hay uno por día.
+
+## Apoya el Adviento
+
+El reto es gratis y lo seguirá siendo. Si te sirvió y quieres ayudar con el premio y los costos de la plataforma, puedes aportar lo que quieras en [Ko-fi](https://ko-fi.com/julissarparco).
 
 ---
 
