@@ -74,11 +74,11 @@ codeanding login cda_...
 En tu computador, Docker Desktop u OrbStack tiene que estar abierto. La primera vez tarda un par de minutos, porque descarga la imagen de Kubernetes.
 
 ```bash
-kind create cluster
+kind create cluster --wait 2m
 k get nodes
 ```
 
-Tienes que ver tu nodo en `Ready`:
+`--wait 2m` espera a que el cluster esté listo antes de devolverte la terminal. Tienes que ver tu nodo en `Ready`:
 
 ```
 NAME                 STATUS   ROLES           AGE   VERSION
