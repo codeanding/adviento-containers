@@ -16,9 +16,16 @@ case "$(uname -m)" in
   *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
+# Downloads retry: a network hiccup with GitHub shouldn't leave the Codespace without tools.
+curl() { command curl --retry 4 --retry-delay 3 --retry-all-errors "$@"; }
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
+
+# codeanding CLI first (verifies each day), so it's there even if a later download fails.
+# Always the latest: it is ours and gets fixes during December.
+curl -fsSL https://adviento.codeanding.com/instalar | CODEANDING_INSTALL_DIR=/usr/local/bin sh
 
 # kind
 curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-${arch}"
@@ -66,8 +73,6 @@ curl -fsSLo cosign-checksums.txt "${cosign_base}/cosign_checksums.txt"
 grep " cosign-linux-${arch}\$" cosign-checksums.txt | sha256sum -c -
 sudo install -m 0755 "cosign-linux-${arch}" /usr/local/bin/cosign
 
-# codeanding CLI (verifies each day). Always the latest: it is ours and gets fixes during December.
-curl -fsSL https://adviento.codeanding.com/instalar | CODEANDING_INSTALL_DIR=/usr/local/bin sh
 
 cat >> ~/.bashrc <<'BASHRC'
 
