@@ -1,0 +1,58 @@
+# Opens a Q&A discussion for each published day that does not have one yet.
+# Runs after every release push (made with a deploy key, so it triggers workflows).
+name: hilos
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  discussions: write
+
+jobs:
+  hilos:
+    if: github.repository == 'codeanding/adviento-containers'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create missing day threads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY%/*}"; name="${GITHUB_REPOSITORY#*/}"
+          info="$(gh api graphql -f owner="$owner" -f name="$name" -f query='
+            query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
+              id
+              discussionCategories(first:25){nodes{id name}}
+              discussions(first:100){nodes{title}}}}')"
+          repo_id="$(jq -r '.data.repository.id' <<<"$info")"
+          cat_id="$(jq -r '.data.repository.discussionCategories.nodes[] | select(.name=="Q&A") | .id' <<<"$info")"
+          titles="$(jq -r '.data.repository.discussions.nodes[].title' <<<"$info")"
+          [ -n "$cat_id" ] || { echo "No Q&A category"; exit 1; }
+
+          for readme in dias/[0-9][0-9]-*/README.md; do
+            nn="$(basename "$(dirname "$readme")")"; n=$((10#${nn%%-*}))
+            [ "$n" -eq 0 ] && continue
+            if grep -q "^Día $n:" <<<"$titles"; then continue; fi
+            title="$(head -1 "$readme" | sed 's/^# *//')"
+
+            if [ "$n" -ge 21 ]; then
+              where="cuéntanos qué comando corriste y cuál fue la salida"
+            else
+              where="cuéntanos dónde lo estás haciendo (Codespaces, tu computador con su sistema operativo, o Killercoda), qué comando corriste y cuál fue la salida"
+            fi
+            closing="Si te funcionó todo, ¡cuéntanos también!"
+            grep -q '^## Reto extra' "$readme" && closing="$closing Y si hiciste el reto extra, nos encantaría saber cómo te fue."
+            [ "$n" -lt 24 ] && closing="$closing Nos vemos mañana con el Día $((n + 1))."
+
+            body="$(printf '¡Hola!\n\nEste es el hilo del Día %d. Si algo del ejercicio no te funcionó, coméntalo aquí y lo vemos juntos.\n\nPara ayudarte más rápido, %s. Si es larga, pégala en un bloque de código. Y si llegaste a `codeanding verify %d`, comparte también su salida.\n\n%s' "$n" "$where" "$n" "$closing")"
+
+            gh api graphql -f repo="$repo_id" -f cat="$cat_id" -f title="$title" -f body="$body" -f query='
+              mutation($repo:ID!,$cat:ID!,$title:String!,$body:String!){
+                createDiscussion(input:{repositoryId:$repo,categoryId:$cat,title:$title,body:$body}){discussion{url}}}' \
+              --jq '.data.createDiscussion.discussion.url'
+          done
