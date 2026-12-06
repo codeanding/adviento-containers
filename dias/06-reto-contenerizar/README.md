@@ -1,22 +1,22 @@
 # Día 6: Contenerizar tu propia app (reto del fin de semana)
 
-**Hoy:** vas a juntar todo lo de la semana en una app tuya. Cualquier lenguaje: un proyecto personal, el backend de un curso, la API que tienes abandonada en GitHub.
+Llegamos al primer fin de semana del Adviento, y hoy toca juntar todo lo que vimos en una app tuya. Puede estar en el lenguaje que quieras (sí, esa API que dejaste a medias en GitHub también cuenta).
 
-Si no tienes una, más abajo hay una app mínima en Node.js que puedes usar como punto de partida.
+Si no tienes ninguna a mano, no te preocupes: más abajo te dejo una app pequeña en Node.js para que partas desde ahí.
 
 ## El concepto
 
-Contenerizar una app es escribir las instrucciones para que cualquier computador con Docker la pueda correr igual: el `Dockerfile`. En la semana viste cada pieza por separado. Hoy las juntas:
+Contenerizar una app significa escribir un `Dockerfile` con las instrucciones para que cualquier computador con Docker la corra de la misma forma. Durante la semana vimos cada pieza por separado:
 
-- **Día 3:** un `Dockerfile` multi-stage, con una etapa para compilar o instalar dependencias y otra más chica para correr, y un `.dockerignore` para no meter en la imagen lo que no hace falta.
-- **Día 4:** una imagen que corre con un usuario sin privilegios y sin vulnerabilidades graves conocidas.
-- **Día 5:** la imagen publicada en un registro, con un tag que diga qué versión es.
+- El día 3 armamos un `Dockerfile` multi-stage, con una etapa para compilar o instalar dependencias y otra más liviana para correr, y agregamos un `.dockerignore` para dejar fuera de la imagen lo que no hace falta.
+- El día 4 hicimos que la imagen corriera con un usuario sin privilegios y la revisamos con Trivy.
+- El día 5 la publicamos en un registro con un tag que indica la versión.
 
-La diferencia con los días anteriores es que ahora el código es tuyo, así que vas a tener que decidir qué imagen base usar y qué copiar a cada etapa.
+Esta vez el código es tuyo, así que te toca decidir qué imagen base usar y qué copiar en cada etapa.
 
 ## El reto
 
-Tu app tiene que estar en un **repo público de GitHub** con un `Dockerfile` que cumpla:
+Tu app tiene que estar en un repo público de GitHub, con un `Dockerfile` que cumpla estos puntos:
 
 | | Requisito | Lo vimos el |
 |---|---|---|
@@ -28,27 +28,27 @@ Tu app tiene que estar en un **repo público de GitHub** con un `Dockerfile` que
 | 6 | Está publicada en Docker Hub **con un tag que no es `latest`** | día 5 |
 | 7 | Responde por HTTP en el puerto que declara con `EXPOSE` | día 3 |
 
-Y un `README.md` que diga cómo correrla, en una línea.
+Además, el `README.md` tiene que incluir una línea que explique cómo correrla.
 
 > [!IMPORTANT]
-> Para revisar el punto 7, el CLI corre tu imagen sin variables de entorno ni base de datos y hace un `GET /`. La ruta `/` tiene que responder con un código 2xx o 3xx (por ejemplo `200`) dentro de 10 segundos. Si tu app necesita una base de datos, por ahora basta con que `/` responda algo sin conectarse a ella. La vas a desplegar en Kubernetes el día 13.
+> Para revisar el punto 7, el CLI corre tu imagen sin variables de entorno ni base de datos y hace un `GET /`. Esa ruta tiene que devolver un código 2xx o 3xx (por ejemplo `200`) en menos de 10 segundos. Si tu app usa una base de datos, por ahora basta con que `/` responda algo sin conectarse a ella. El día 13 vas a desplegar esta misma app en Kubernetes.
 
 ## Paso a paso
 
 **0. Prepara tu repo**
 
-Crea un repo **público** en [github.com/new](https://github.com/new) y marca **Add a README file**. Si ya tienes la app en un repo público, usa ese.
+Crea un repo público en [github.com/new](https://github.com/new) y marca la opción **Add a README file**. Si tu app ya está en un repo público, puedes usar ese mismo.
 
 <!-- tabs -->
 #### Codespaces
 
-Abre un Codespace **en tu repo**, no en el del Adviento: en la página de tu repo, **Code → Codespaces → Create codespace on main**. Así puedes hacer `git push` a tu repo sin configurar nada. Ese Codespace trae Docker, pero no tu sesión de Docker Hub, así que inicia sesión otra vez:
+Esta vez el Codespace se abre en tu repo, no en el del Adviento. En la página de tu repo, entra a **Code → Codespaces → Create codespace on main**. De esta forma vas a poder hacer `git push` sin configurar nada más. Este Codespace trae Docker, pero no tu sesión de Docker Hub, así que vuelve a iniciar sesión:
 
 ```bash
 docker login
 ```
 
-Detén el Codespace del Adviento mientras usas este, para no gastar horas en los dos.
+No olvides detener el Codespace del Adviento mientras usas este, así no gastas horas en los dos al mismo tiempo.
 
 #### Tu computador
 
@@ -61,12 +61,12 @@ cd TU_REPO
 
 #### Killercoda
 
-Para hacer `git push` a tu repo desde Killercoda tendrías que configurar credenciales de GitHub en una sesión que se borra. Para este reto es más simple armar la app en Codespaces o en tu computador. Desde Killercoda sí puedes verificar, porque el CLI solo necesita que el repo y la imagen sean públicos.
+Para hacer `git push` desde Killercoda tendrías que configurar tus credenciales de GitHub en una sesión que se borra al terminar, así que te recomiendo armar la app en Codespaces o en tu computador. Lo que sí puedes hacer en Killercoda es verificar el reto, porque el CLI solo necesita que el repo y la imagen sean públicos.
 <!-- /tabs -->
 
 **1. Si no tienes una app, usa esta**
 
-Es un servidor web con Express que responde en `/`. Crea los dos archivos en la raíz de tu repo:
+Es un servidor web pequeño hecho con Express que responde en la ruta `/`. Crea estos dos archivos en la raíz de tu repo:
 
 ```bash
 cat > package.json <<'EOF'
@@ -96,7 +96,7 @@ app.listen(port, '0.0.0.0', () => {
 EOF
 ```
 
-La app escucha en `0.0.0.0`, que significa "en todas las interfaces de red". Dentro de un contenedor eso es importante: si escucha solo en `localhost`, acepta conexiones que vienen de dentro del mismo contenedor y nada de lo que llega con `-p` desde fuera.
+Fíjate que la app escucha en `0.0.0.0`, es decir, en todas las interfaces de red. Dentro de un contenedor esto importa mucho, porque si escuchara solo en `localhost` aceptaría conexiones desde el mismo contenedor y ninguna de las que llegan desde fuera con `-p`.
 
 **2. Escribe el Dockerfile**
 
@@ -119,11 +119,11 @@ CMD ["index.js"]
 ```
 
 - La primera etapa usa la imagen oficial de Node.js para instalar Express con `npm`. `--omit=dev` deja fuera las dependencias que solo sirven para desarrollar.
-- La segunda etapa usa la distroless de Node.js: trae Node, pero no `npm` ni shell, y su tag `:nonroot` corre con el usuario 65532. Solo copia `node_modules` y tu código.
-- `COPY` mantiene los permisos que el archivo tiene en tu computador. Si solo tu usuario puede leerlo, como pasa en Killercoda, el usuario 65532 no puede abrirlo y la app falla con `EACCES`. `--chmod=644` deja el archivo legible para todos dentro de la imagen.
-- En la distroless de Node, el programa que arranca ya es `node`, por eso el `CMD` es solo el nombre del archivo.
+- La segunda etapa usa la imagen distroless de Node.js, que trae Node pero no incluye `npm` ni una shell. Su tag `:nonroot` corre con el usuario 65532. En esta etapa solo copiamos `node_modules` y tu código.
+- `COPY` mantiene los permisos que el archivo tiene en tu computador. Si solo tu usuario puede leerlo (como pasa en Killercoda), el usuario 65532 no va a poder abrirlo y la app va a fallar con `EACCES`. Con `--chmod=644` el archivo queda legible para todos dentro de la imagen.
+- En la distroless de Node el programa que arranca ya es `node`, por eso en el `CMD` basta con poner el nombre del archivo.
 
-Si tu app es de otro lenguaje, la idea es la misma: una etapa con las herramientas para compilar o instalar, y otra con lo mínimo para correr. Algunas pistas:
+Si tu app está en otro lenguaje, la idea se mantiene: una etapa con las herramientas para compilar o instalar, y otra con lo mínimo para correr. Te dejo algunas pistas:
 
 - **Go o Rust:** compila un binario estático y córrelo en `gcr.io/distroless/static-debian13:nonroot`, como el día 4.
 - **Python:** instala las dependencias con `pip install --target` en una etapa con `python:3.15-slim` y cópialas a la siguiente. Si la imagen final no es distroless, crea un usuario con `useradd` y cámbiate a él con `USER`.
@@ -135,7 +135,7 @@ Si tu app es de otro lenguaje, la idea es la misma: una etapa con las herramient
 printf 'node_modules\n.git\nDockerfile\n.dockerignore\n*.md\n' > .dockerignore
 ```
 
-`node_modules` va en la lista porque las dependencias se instalan dentro de la imagen. Si copiaras las de tu computador, podrían ser de otro sistema operativo. Ajusta la lista a tu lenguaje: por ejemplo `__pycache__` y `.venv` en Python, o `target` en Java.
+Agregamos `node_modules` porque las dependencias se instalan dentro de la imagen, y las de tu computador podrían ser de otro sistema operativo. Ajusta la lista según tu lenguaje, por ejemplo con `__pycache__` y `.venv` en Python, o `target` en Java.
 
 **4. Construye y prueba**
 
@@ -144,9 +144,9 @@ docker build -t TU_USUARIO/mi-app:v1 .
 docker run --rm -p 3000:3000 TU_USUARIO/mi-app:v1
 ```
 
-En otra terminal, `curl localhost:3000` tiene que responder `Hola desde mi contenedor`. Detén la app con Ctrl+C. Si tu app usa otro puerto, cambia el `3000` en los dos lados de `-p` y en el `EXPOSE`.
+Abre otra terminal y corre `curl localhost:3000`. La salida debería ser `Hola desde mi contenedor`. Cuando termines, detén la app con Ctrl+C. Si tu app usa otro puerto, cambia el `3000` en los dos lados de `-p` y también en el `EXPOSE`.
 
-Revisa también el usuario, como el día 4:
+Revisa además con qué usuario corre, igual que el día 4:
 
 ```bash
 docker image inspect -f '{{.Config.User}}' TU_USUARIO/mi-app:v1   # 65532, no vacío ni root
@@ -154,13 +154,13 @@ docker image inspect -f '{{.Config.User}}' TU_USUARIO/mi-app:v1   # 65532, no va
 
 **5. Escanea con Trivy**
 
-Usa Trivy como el día 4. En el Codespace del Adviento ya viene instalado. En otro entorno, crea el alias del día 4 y después escanea:
+Vamos a usar Trivy igual que el día 4. En el Codespace del Adviento ya viene instalado. Si estás en otro entorno, primero crea el alias del día 4 y después escanea:
 
 ```bash
 trivy image --severity CRITICAL TU_USUARIO/mi-app:v1
 ```
 
-Primero aparece el `Report Summary`, con una fila por cada parte de la imagen. Si todas dicen `0` en la columna `Vulnerabilities`, no hay vulnerabilidades CRITICAL. Si alguna tiene más, abajo viene el detalle: revisa la columna `Fixed Version`. Casi siempre se arregla con una imagen base más nueva o con una versión más nueva de la dependencia.
+Al principio de la salida aparece el `Report Summary`, con una fila por cada parte de la imagen. Si todas tienen `0` en la columna `Vulnerabilities`, tu imagen no tiene vulnerabilidades CRITICAL. Si alguna tiene más, más abajo vas a ver el detalle. Revisa la columna `Fixed Version`, porque ahí aparece la versión que lo corrige. En general basta con usar una imagen base más nueva o actualizar la dependencia.
 
 **6. Publica la imagen y sube tu código**
 
@@ -172,25 +172,25 @@ git commit -m "Contenerizar la app"
 git push
 ```
 
-Esa línea en el `README.md` le dice a cualquiera cómo correr tu app. Cambia `TU_USUARIO`, el nombre de la imagen y el puerto por los tuyos.
+La línea que agregamos al `README.md` sirve para que cualquier persona sepa cómo correr tu app. Recuerda cambiar `TU_USUARIO`, el nombre de la imagen y el puerto por los tuyos.
 
 > [!NOTE]
-> Si tu computador es un Mac con Apple Silicon y verificas desde Codespaces o Killercoda, tu imagen tiene que estar publicada también para `amd64`, como en el reto extra del día 5. Si no, no va a poder correr ahí.
+> Si construiste la imagen en un Mac con Apple Silicon y vas a verificar desde Codespaces o Killercoda, publícala también para `amd64`, como en el reto extra del día 5. De lo contrario no va a poder correr en esos entornos.
 
 ## Verifica
 
-Desde el entorno donde tienes el CLI conectado:
+Corre este comando desde el entorno donde tienes el CLI conectado:
 
 ```bash
 codeanding verify 6 --repo https://github.com/TU_USUARIO/TU_REPO --image TU_USUARIO/mi-app:v1
 ```
 
-El CLI lee los archivos de tu repo en GitHub, baja tu imagen de Docker Hub, la corre un momento para probar el puerto del `EXPOSE` y la escanea con Trivy. La primera vez tarda uno o dos minutos, porque Trivy descarga su base de vulnerabilidades. En la salida vas a ver qué punto falta y una pista para arreglarlo.
+El CLI lee los archivos de tu repo en GitHub, descarga tu imagen de Docker Hub, la corre unos segundos para probar el puerto del `EXPOSE` y la escanea con Trivy. La primera vez puede tardar uno o dos minutos, porque Trivy tiene que descargar su base de vulnerabilidades. Si falta algún punto, la salida te lo indica junto con una pista para arreglarlo.
 
 ## Comparte
 
-Cuando pase, la plataforma te arma la imagen para LinkedIn. Cuenta qué app contenerizaste y cuánto pesa tu imagen.
+Cuando pases el reto, la plataforma te prepara una imagen para compartir en LinkedIn. Me encantaría saber qué app contenerizaste y cuánto pesa tu imagen, así que cuéntalo en tu post con `#AdvientoContainers`.
 
-Si algo no te funciona, pregunta en el [hilo del día 6](https://github.com/codeanding/adviento-containers/discussions).
+Si algo no te funciona, deja tu pregunta en el [hilo del día 6](https://github.com/codeanding/adviento-containers/discussions).
 
-Mañana empieza Kubernetes: vas a armar tu primer cluster de 3 nodos.
+Mañana empezamos con Kubernetes y vas a armar tu primer cluster de 3 nodos.
