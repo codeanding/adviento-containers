@@ -1,0 +1,12 @@
+# Cluster del adviento: 1 control plane y 2 workers con Kubernetes v1.37.0
+# La imagen va fijada con digest: es la que trae kind v0.33.0.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: adviento
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  - role: worker
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  - role: worker
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
