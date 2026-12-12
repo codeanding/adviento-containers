@@ -1,0 +1,17 @@
+# Valores por defecto para los contenedores que no declaran requests ni limits
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: limites
+  namespace: equipo-a
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 64Mi
+      default:
+        cpu: 200m
+        memory: 128Mi
+      max:
+        memory: 256Mi
