@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: con-imagen
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: shell
+    image: busybox:1.38
+    command: ["sleep", "infinity"]
+    volumeMounts:
+    - name: app
+      mountPath: /app
+      readOnly: true
+  volumes:
+  - name: app
+    image:
+      reference: TU_USUARIO/adviento-app:v1
+      pullPolicy: IfNotPresent

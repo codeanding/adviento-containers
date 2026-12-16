@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: escritor
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: escritor
+    image: busybox:1.38
+    command: ["sh", "-c", "date >> /datos/visitas.log; sleep infinity"]
+    volumeMounts:
+    - name: datos
+      mountPath: /datos
+  volumes:
+  - name: datos
+    persistentVolumeClaim:
+      claimName: datos
