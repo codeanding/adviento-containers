@@ -60,6 +60,9 @@ La salida es `node-role.kubernetes.io/control-plane:NoSchedule`. El control plan
 
 `operator: Exists` significa que tolera el taint con esa clave, sin importar su valor.
 
+> [!NOTE]
+> Si estás en Killercoda, el cluster tiene 2 nodos y al control plane ya le quitaron el taint, así que vas a ver 2 de 2 Pods desde el principio. Agrega la toleration igual, porque la verificación la revisa y porque en un cluster real sí la vas a necesitar.
+
 ```bash
 k apply -f ds.yaml
 k get ds node-logger    # DESIRED 3
@@ -92,6 +95,9 @@ En `job.yaml`, agrega esto dentro de `spec`, al mismo nivel que `template`:
 ```
 
 Con esto, el Job tiene que terminar bien 5 veces, con un máximo de 2 Pods a la vez, cada Pod con su número, y se rinde después de 2 reintentos fallidos.
+
+> [!IMPORTANT]
+> Si aplicaste `job.yaml` antes de agregar estos campos, `k apply` te va a responder `field is immutable`, porque la mayoría de los campos de un Job no se pueden cambiar después de crearlo. Bórralo con `k delete job contar` y vuelve a aplicarlo.
 
 ```bash
 k apply -f job.yaml
