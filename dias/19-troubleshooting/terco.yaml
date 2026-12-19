@@ -1,0 +1,40 @@
+# Reto extra del día 19: este Pod nunca pasa a Ready. Arréglalo sin borrar probes ni contenedores.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: terco-config
+data:
+  PORT: "9090"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: terco
+  labels:
+    app: terco
+spec:
+  readinessGates:
+  - conditionType: adviento.dev/revisado
+  initContainers:
+  - name: espera-config
+    image: busybox:1.38
+    restartPolicy: Always
+    command: ["sh", "-c", "sleep 5; touch /tmp/listo-ya; sleep infinity"]
+    readinessProbe:
+      exec:
+        command: ["cat", "/tmp/listo"]
+      periodSeconds: 5
+  containers:
+  - name: app
+    image: TU_USUARIO/adviento-app:v1
+    envFrom:
+    - configMapRef:
+        name: terco-config
+    ports:
+    - name: http
+      containerPort: 8080
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      periodSeconds: 5
