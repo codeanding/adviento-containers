@@ -1,0 +1,16 @@
+# Valores para el chart que creas con "helm create adviento".
+# Solo cambias lo que difiere del values.yaml del chart.
+replicaCount: 2
+image:
+  repository: TU_USUARIO/adviento-app
+  tag: v1
+service:
+  port: 8080        # el chart usa este mismo número como containerPort
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: http
