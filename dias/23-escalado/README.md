@@ -1,26 +1,31 @@
 # Día 23: Escalado con HPA y Karpenter
 
-**Hoy:** haces que tu app agregue Pods sola cuando sube la carga, en tu cluster de `kind` y gratis. Después ves cómo Karpenter hace lo mismo con los nodos en AWS.
+Hoy vas a hacer que tu app agregue Pods sola cuando sube la carga, en tu cluster de `kind` y gratis. Después vamos a ver cómo Karpenter hace lo mismo con los nodos en AWS.
 
 > [!NOTE]
-> Este día no necesita AWS: todo pasa en `kind`. Karpenter es para leer.
+> Este día no necesita AWS, porque todo pasa en `kind`. La parte de Karpenter es para leer.
 
 ## El concepto
 
-Hay dos cosas que escalar, y las hacen piezas distintas:
+En un cluster hay dos cosas que escalar, y de cada una se encarga una pieza distinta:
 
-| Qué escala | Quién lo hace | Mira |
+| Qué escala | Quién lo hace | Qué mira |
 |---|---|---|
-| **Pods** de un Deployment | HorizontalPodAutoscaler (HPA) | El uso de CPU o memoria **frente a las requests** |
-| **Nodos** del cluster | Karpenter, Cluster Autoscaler o EKS Auto Mode | Pods en `Pending` que no caben en ningún nodo |
+| Los **Pods** de un Deployment | El HorizontalPodAutoscaler (HPA) | El uso de CPU o memoria **comparado con las requests** |
+| Los **nodos** del cluster | Karpenter, Cluster Autoscaler o EKS Auto Mode | Los Pods en `Pending` que no caben en ningún nodo |
 
-- El HPA pregunta cada 15 segundos a **metrics-server** cuánta CPU usan los Pods. Si el promedio pasa el objetivo, sube réplicas. Si baja, espera 5 minutos y recién ahí las saca, para no subir y bajar a cada rato.
-- El porcentaje es **sobre la request**. Un Pod sin `requests` de CPU no se puede escalar por CPU: el HPA no tiene contra qué comparar (día 15).
-- Las dos piezas se encadenan: el HPA crea Pods, los Pods no caben, quedan en `Pending`, y Karpenter crea un nodo para ellos.
+El HPA le pregunta cada 15 segundos a **metrics-server** cuánta CPU usan los Pods. Si el promedio pasa el objetivo, sube réplicas. Si baja, espera 5 minutos antes de sacarlas, para no estar subiendo y bajando a cada rato.
+
+Ese porcentaje se calcula **sobre la request**. Si un Pod usa 10m de CPU y su request es de 20m, está al 50 %. Por eso un Pod sin `requests` de CPU no se puede escalar por CPU: el HPA no tiene contra qué comparar (lo vimos el día 15).
+
+Las dos piezas se encadenan. El HPA crea Pods, los Pods no caben en los nodos y quedan en `Pending`, y Karpenter crea un nodo nuevo para ellos.
 
 ## Manos a la obra
 
-Usa tu cluster de `kind`. Si no tienes uno: `kind create cluster`.
+Usa tu cluster de `kind`. Si no tienes uno, créalo con `kind create cluster`.
+
+> [!NOTE]
+> En Killercoda todo funciona igual con su cluster, incluido el parche de metrics-server. Para la parte de Karpenter necesitas el repo, así que clónalo con `git clone https://github.com/codeanding/adviento-containers` y entra a la carpeta `adviento-containers`.
 
 **1. metrics-server**
 
@@ -31,9 +36,11 @@ k -n kube-system patch deployment metrics-server --type=json \
 k -n kube-system rollout status deploy/metrics-server
 ```
 
-El flag `--kubelet-insecure-tls` es porque los kubelets de `kind` usan certificados que metrics-server no puede validar. Sirve para practicar. En un cluster real no se usa.
+- El primer comando instala metrics-server, el componente que junta el uso de CPU y memoria de cada nodo y cada Pod.
+- `k patch` le agrega el argumento `--kubelet-insecure-tls`. Lo necesitamos porque los kubelets de `kind` usan certificados que metrics-server no puede validar. Sirve para practicar, pero en un cluster real no se usa.
+- `k rollout status` espera a que metrics-server quede listo con el cambio.
 
-Espera un minuto y prueba `k top nodes`.
+Espera un minuto y prueba `k top nodes`. En la salida vas a ver cuánta CPU y memoria usa cada nodo. Si todavía no muestra datos, espera un poco más.
 
 **2. La app, con requests de CPU**
 
@@ -43,6 +50,10 @@ k set resources deployment web --requests=cpu=20m,memory=32Mi --limits=cpu=200m,
 k expose deployment web --port=80 --target-port=8080
 ```
 
+- Creamos un Deployment `web` con tu imagen. Si no la tienes, usa la imagen de respaldo `ghcr.io/codeanding/adviento-app:v1`.
+- `k set resources` le pone una request de 20m de CPU, una cantidad chica a propósito, para que con poca carga el porcentaje suba rápido. El límite de 200m deja que cada Pod use hasta 10 veces su request.
+- `k expose` crea un Service `web` en el puerto 80, para poder mandarle tráfico.
+
 **3. El HPA, al estilo CKA**
 
 ```bash
@@ -50,7 +61,11 @@ k autoscale deployment web --cpu=50% --min=1 --max=5
 k get hpa web
 ```
 
-En kubectl 1.37 el flag es `--cpu=50%`. El viejo `--cpu-percent` todavía funciona, pero avisa que está deprecado. Mira el YAML que generó (`k get hpa web -o yaml`): es `autoscaling/v2`.
+- `k autoscale` crea un HPA para `web` que busca mantener la CPU en 50 % de la request, con un mínimo de 1 réplica y un máximo de 5.
+- En kubectl 1.37 el flag es `--cpu=50%`. El antiguo `--cpu-percent` todavía funciona, pero muestra un aviso de que está deprecado.
+- En la salida de `k get hpa web`, la columna `TARGETS` puede decir `cpu: <unknown>/50%` durante el primer minuto, mientras metrics-server junta datos. Después cambia a un porcentaje.
+
+Mira también el YAML que se generó con `k get hpa web -o yaml`. Usa la API `autoscaling/v2`.
 
 **4. Carga**
 
@@ -66,12 +81,14 @@ En otra, genera tráfico:
 k run carga --image=busybox:1.38 --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://web >/dev/null; done"
 ```
 
-En menos de un minuto el uso pasa de 50 % y las réplicas suben hasta 5. Después corta la carga y mira cuánto tarda en bajar:
+Este Pod le pide la página a `web` una y otra vez, sin pausa. En menos de un minuto, la CPU pasa de 50 % y las réplicas suben hasta 5. Después corta la carga y mira cuánto tarda en bajar:
 
 ```bash
 k delete pod carga
 k describe hpa web    # en Events vas a ver cada "New size"
 ```
+
+En los eventos vas a ver `New size` cada vez que el HPA cambió las réplicas, con el motivo. Puede que al principio aparezcan también unas advertencias `FailedGetResourceMetric`, del minuto en que metrics-server todavía no tenía datos. Las réplicas van a bajar a 1 unos 5 minutos después de cortar la carga.
 
 **Verifica:**
 
@@ -81,14 +98,13 @@ codeanding verify 23
 
 ## Karpenter, para leer
 
-En `kind` los nodos son containers fijos: no hay a quién pedirle uno nuevo. En AWS sí, y de eso se encarga **Karpenter**.
+En `kind` los nodos son containers fijos, y no hay a quién pedirle uno nuevo. En AWS sí lo hay, y de eso se encarga **Karpenter**.
 
-- No usa grupos de nodos con un tipo de instancia fijo. Mira los Pods en `Pending`, suma lo que piden y crea **la instancia que mejor les sirve**, de cualquier tipo que le permitas.
-- Con la **consolidación** hace lo contrario: si los Pods caben en menos nodos, los mueve y apaga lo que sobra.
-- Se configura con dos recursos: un **NodePool** (qué nodos puede crear y con qué límites) y un **EC2NodeClass** (cómo: AMI, subnets, security groups).
-- **EKS Auto Mode** (día 22) es Karpenter administrado por AWS, con NodePools ya creados.
+Karpenter no usa grupos de nodos con un tipo de instancia fijo. Mira los Pods en `Pending`, suma lo que piden y crea **la instancia que mejor les sirve**, de cualquiera de los tipos que le permitas. Con la **consolidación** hace lo contrario: si los Pods caben en menos nodos, los mueve y apaga los que sobran.
 
-Lee [`nodepool.yaml`](nodepool.yaml) con los comentarios. Fíjate en `limits.cpu` (tu tope de gasto) y en `consolidationPolicy`.
+Se configura con dos recursos. Un **NodePool** dice qué nodos puede crear y con qué límites, y un **EC2NodeClass** dice cómo crearlos: qué AMI, qué subnets y qué security groups usar. **EKS Auto Mode**, que vimos el día 22, es Karpenter administrado por AWS, con NodePools ya creados.
+
+Lee [`nodepool.yaml`](nodepool.yaml) con sus comentarios. Fíjate en `limits.cpu`, que es tu tope de gasto, y en `consolidationPolicy`.
 
 ¿Quieres comprobar que ese YAML es válido sin tener AWS? Instala solo los CRDs de Karpenter v1.15.3 en `kind` y pídele al API server que lo valide:
 
@@ -100,17 +116,27 @@ k apply --dry-run=server -f dias/23-escalado/nodepool.yaml
 k explain nodepool.spec.disruption
 ```
 
-Nadie va a crear nodos, porque no hay un controlador de Karpenter corriendo. Pero el API server ya entiende qué es un NodePool. Eso es un CRD, y mañana creas el tuyo.
+- El `for` instala las dos definiciones (CRDs), la de `NodePool` y la de `EC2NodeClass`, directo desde el repo de Karpenter. `--server-side` usa *server-side apply*, en el que el API server calcula los cambios. Es el mismo modo que usa Helm 4, y mañana lo vamos a ver.
+- `--dry-run=server` le pide al API server que valide el YAML sin guardarlo. La salida dice `created (server dry run)` para los dos objetos.
+- `k explain nodepool.spec.disruption` muestra la documentación del campo, que ahora tu cluster conoce.
+
+Nadie va a crear nodos, porque no hay un controlador de Karpenter corriendo, pero el API server ya entiende qué es un NodePool. Eso es un CRD, y mañana vas a crear el tuyo.
 
 ## Reto extra: controla cómo escala
 
 El HPA por defecto sube muy rápido y baja muy lento. Para tu app quieres lo contrario:
 
 1. Que suba **como máximo 1 Pod cada 20 segundos**.
-2. Que, al terminar la carga, vuelva a 1 réplica **en menos de un minuto**.
+2. Que, al terminar la carga, espere **como máximo 45 segundos** antes de bajar (en vez de 5 minutos), y que pueda volver a 1 réplica de una sola vez.
 3. Que **al subir** ignore variaciones de menos de 5 % alrededor del objetivo.
 
-Pistas: no hay flags de `k autoscale` para esto. Mira `k explain hpa.spec.behavior` y sus campos, incluida la tolerancia, que en 1.37 se configura por HPA. Repite la carga y revisa los eventos: las réplicas tienen que subir de a una.
+Pistas:
+- No hay flags de `k autoscale` para esto. Mira `k explain hpa.spec.behavior` y sus campos, incluida la tolerancia, que en 1.37 se configura en cada HPA.
+- Repite la carga y revisa los eventos: las réplicas tienen que subir de a una (2, 3, 4…). Verifica cuando haya llegado a 3 o más.
+- Aunque la espera sea de 30 segundos, el HPA va a tardar un poco más en bajar, porque metrics-server también se demora en notar que la carga terminó.
+
+> [!IMPORTANT]
+> Para verificar este reto necesitas el CLI en la versión 0.3.11 o más nueva. Actualízalo con el mismo comando con el que lo instalaste, `curl -fsSL https://adviento.codeanding.com/instalar | sh`, y revisa con `codeanding version`. Si te quedas en una versión anterior, el CLI te va a pedir que actualices.
 
 ```bash
 codeanding verify 23 --extra
@@ -122,7 +148,7 @@ codeanding verify 23 --extra
 k delete deployment web && k delete service web && k delete hpa web
 ```
 
-Si instalaste los CRDs de Karpenter: `k delete crd nodepools.karpenter.sh ec2nodeclasses.karpenter.k8s.aws`.
+Si instalaste los CRDs de Karpenter, bórralos con `k delete crd nodepools.karpenter.sh ec2nodeclasses.karpenter.k8s.aws`.
 
 ## Para seguir aprendiendo
 

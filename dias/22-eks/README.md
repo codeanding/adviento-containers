@@ -1,14 +1,15 @@
 # Día 22: EKS y EKS Auto Mode
 
-**Hoy:** entiendes qué te da EKS, qué agrega Auto Mode y cuándo vale la pena frente a ECS. Creas un cluster con Auto Mode en el emulador y, si quieres, sigues la demo en AWS real.
+Hoy vamos a ver qué te da EKS, qué le agrega Auto Mode y cuándo vale la pena frente a ECS. Vas a crear un cluster con Auto Mode en el emulador y, si quieres, puedes seguir la demo en AWS real.
 
 > [!WARNING]
-> Día opcional. EKS **no es gratis**: el camino B es una demo para leer. Síguela solo si tienes créditos y te comprometes a borrar el cluster el mismo día.
+> Este día es opcional. EKS **no es gratis**, así que el camino B es una demo para leer. Síguela solo si tienes créditos y te comprometes a borrar el cluster el mismo día.
 
 ## El concepto
 
-- **EKS** es Kubernetes con el control plane administrado: AWS corre y actualiza el API server, etcd y el scheduler en alta disponibilidad. Es el mismo Kubernetes de `kind`: los mismos YAML y el mismo `kubectl`.
-- Lo que cambia es **quién pone los nodos**:
+**EKS** es Kubernetes con el control plane administrado: AWS corre y actualiza el API server, etcd y el scheduler, en alta disponibilidad. Es el mismo Kubernetes de `kind`, con los mismos YAML y el mismo `kubectl`.
+
+Lo que cambia es **quién pone los nodos**:
 
 | Opción | Quién administra los nodos |
 |---|---|
@@ -16,11 +17,13 @@
 | Fargate | No hay nodos: cada Pod corre en su propia micro VM. Sin DaemonSets. |
 | **Auto Mode** | AWS crea y borra los nodos según tus Pods. También maneja el almacenamiento EBS, los balanceadores y la red. |
 
-- **Auto Mode** trae Karpenter administrado por debajo (lo vemos mañana). Un cluster recién creado tiene **cero nodos**. Cuando aparece un Pod en `Pending`, Auto Mode crea un nodo que le sirve. Cuando sobra, lo borra.
-- Lo de cuándo vale la pena:
-  - **ECS** si solo quieres correr contenedores en AWS y tu equipo no usa Kubernetes. Es más simple y el control plane no cuesta.
-  - **EKS** si ya usas Kubernetes, quieres el ecosistema (Helm, Argo CD, operators), necesitas portabilidad o te estás preparando para la CKA.
-  - **Auto Mode** si quieres EKS sin cuidar nodos. Pagas un recargo de alrededor de 12 % sobre cada instancia.
+**Auto Mode** trae Karpenter administrado por debajo, que vamos a ver mañana. Un cluster recién creado tiene **cero nodos**. Cuando aparece un Pod en `Pending`, Auto Mode crea un nodo que le sirva, y cuando el nodo sobra, lo borra.
+
+¿Cuándo vale la pena cada uno?
+
+- **ECS**, si solo quieres correr contenedores en AWS y tu equipo no usa Kubernetes. Es más simple, y el control plane no cuesta.
+- **EKS**, si ya usas Kubernetes, quieres su ecosistema (Helm, Argo CD, operators), necesitas portabilidad o te estás preparando para la CKA.
+- **Auto Mode**, si quieres EKS sin cuidar nodos. Pagas un recargo de alrededor de 12 % sobre cada instancia.
 
 ## Manos a la obra
 
@@ -34,6 +37,8 @@ source dias/21-ecs-fargate/emulador.sh
 CUENTA=$(aws sts get-caller-identity --query Account --output text)
 ```
 
+Usamos el mismo script del día 21, que deja tu terminal hablando con el emulador. Si es la primera vez, instala el AWS CLI y el emulador, y tarda alrededor de un minuto. La segunda línea guarda el número de cuenta, que en el emulador es `000000000000`.
+
 **1. Una VPC con dos subnets en zonas distintas** (EKS exige al menos dos zonas)
 
 ```bash
@@ -41,6 +46,9 @@ VPC=$(aws ec2 create-vpc --cidr-block 10.0.0.0/16 --query Vpc.VpcId --output tex
 S1=$(aws ec2 create-subnet --vpc-id $VPC --cidr-block 10.0.1.0/24 --availability-zone us-east-2a --query Subnet.SubnetId --output text)
 S2=$(aws ec2 create-subnet --vpc-id $VPC --cidr-block 10.0.2.0/24 --availability-zone us-east-2b --query Subnet.SubnetId --output text)
 ```
+
+- `create-vpc` crea una red privada con el rango de IPs `10.0.0.0/16`, y guarda su ID en `VPC`.
+- Las otras dos líneas crean una subnet en cada zona, `us-east-2a` y `us-east-2b`, y guardan sus IDs en `S1` y `S2`. Así, si una zona falla, el cluster sigue funcionando en la otra.
 
 **2. Dos roles: uno para el cluster y otro para los nodos que va a crear Auto Mode**
 
@@ -58,11 +66,14 @@ for p in AmazonEKSWorkerNodeMinimalPolicy AmazonEC2ContainerRegistryPullOnly; do
 done
 ```
 
+- El primer rol, `AdvientoEKSClusterRole`, lo usa EKS (`eks.amazonaws.com`), y el `for` le agrega cinco políticas administradas, una por una.
+- El segundo rol, `AdvientoEKSNodeRole`, lo usan las máquinas EC2 que van a ser nodos. Sus dos políticas les permiten unirse al cluster y bajar imágenes de ECR.
+
 Fíjate en las políticas del cluster: Compute, BlockStorage, LoadBalancing y Networking. Son las cuatro cosas que Auto Mode hace por ti.
 
 **3. El cluster**
 
-Lee `dias/22-eks/cluster-auto-mode.json` antes de usarlo. `computeConfig` activa Auto Mode, y `version` va en **1.37**: una versión vieja con soporte extendido cuesta 6 veces más.
+Lee `dias/22-eks/cluster-auto-mode.json` antes de usarlo. `computeConfig` activa Auto Mode, y `version` va en **1.37**, porque una versión vieja con soporte extendido cuesta 6 veces más.
 
 ```bash
 sed -e "s/CUENTA/$CUENTA/g" -e "s/SUBNET1/$S1/" -e "s/SUBNET2/$S2/" dias/22-eks/cluster-auto-mode.json > cluster.json
@@ -72,7 +83,12 @@ aws eks describe-cluster --name adviento \
   --query 'cluster.{version:version,estado:status,autoMode:computeConfig.enabled,nodePools:computeConfig.nodePools,endpoint:endpoint}'
 ```
 
-Prueba qué pasa si pides Auto Mode a medias: crea `adviento-roto` con `computeConfig.enabled` en `true` pero `storageConfig.blockStorage.enabled` en `false`. Lee el error: Auto Mode es todo o nada.
+- `sed` completa la plantilla con tu cuenta y tus dos subnets, y guarda el resultado en `cluster.json`.
+- `create-cluster` crea el cluster, y la salida es `CREATING`.
+- `aws eks wait cluster-active` espera hasta que el cluster quede activo. En AWS real tarda unos 15 minutos, y en el emulador, menos de un segundo.
+- `describe-cluster` muestra un resumen: la versión `1.37`, el estado `ACTIVE`, Auto Mode en `true` y los dos NodePools, `general-purpose` y `system`.
+
+Prueba qué pasa si pides Auto Mode a medias: crea `adviento-roto` con `computeConfig.enabled` en `true`, pero con `storageConfig.blockStorage.enabled` en `false`. Lee el error: Auto Mode es todo o nada.
 
 > [!NOTE]
 > El emulador también levanta una API de Kubernetes de prueba para cada cluster, pero todavía cubre poco. Para practicar `kubectl` tienes `kind`.
@@ -91,7 +107,7 @@ Prueba qué pasa si pides Auto Mode a medias: crea `adviento-roto` con `computeC
 | Recargo de Auto Mode para ese nodo | USD 0,0092 |
 | **Total de la demo (una hora con la creación y el borrado)** | **menos de USD 0,30** |
 
-EKS no tiene capa gratuita. El riesgo real es olvidarlo: el control plane y el NAT solos son unos **USD 110 al mes**, más que tus créditos.
+EKS no tiene capa gratuita. El riesgo real es olvidarse del cluster: el control plane y el NAT solos son unos **USD 110 al mes**, más que tus créditos.
 
 Desde CloudShell en `us-east-2`, instala `eksctl` y crea el cluster (tarda unos 15 minutos):
 
@@ -102,6 +118,10 @@ mkdir -p ~/bin && tar -xzf eksctl_Linux_amd64.tar.gz -C ~/bin && export PATH=~/b
 
 eksctl create cluster --name adviento --region us-east-2 --version 1.37 --enable-auto-mode
 ```
+
+- Las dos primeras líneas bajan `eksctl` y comprueban con `sha256sum` que el archivo es el original.
+- La tercera lo deja en `~/bin` y lo agrega a tu `PATH`.
+- `eksctl create cluster` crea el cluster con Auto Mode, junto con su VPC, sus roles y todo lo demás.
 
 Mira lo que no hay:
 
@@ -120,6 +140,10 @@ kubectl port-forward deploy/web 8080:8080 &
 curl localhost:8080
 ```
 
+- Los Pods parten en `Pending`, porque no hay nodos, y pasan a `Running` cuando Auto Mode crea uno.
+- `-L` agrega columnas con esos labels del nodo: quién lo administra, qué tipo de instancia es y si es spot u on-demand.
+- `port-forward` te deja llamar a la app desde CloudShell, en `localhost:8080`.
+
 Nadie eligió ese tipo de instancia: Auto Mode miró las requests de tus Pods y eligió uno. Borra el Deployment y en unos minutos el nodo también desaparece.
 <!-- /tabs -->
 
@@ -133,7 +157,10 @@ codeanding verify 22
 
 Tu pipeline de CI necesita **ver** lo que hay en el namespace `adviento` del cluster, y nada más. Crea un rol de IAM `adviento-ci` y dale ese acceso **sin tocar el ConfigMap `aws-auth`**, que ya no se usa en clusters nuevos.
 
-Pistas: el cluster tiene `authenticationMode: API`. Busca cómo se llama en EKS lo que une un rol de IAM con el cluster, y qué políticas de acceso administradas trae AWS. Un alcance de namespace es distinto de uno de cluster. Es el RBAC del día 18, pero desde el lado de AWS.
+Pistas:
+- El cluster tiene `authenticationMode: API`. Busca cómo se llama en EKS lo que une un rol de IAM con el cluster.
+- Mira qué políticas de acceso administradas trae AWS. Un alcance de namespace es distinto de uno de cluster.
+- Es el RBAC del día 18, pero desde el lado de AWS.
 
 ```bash
 codeanding verify 22 --extra
@@ -166,7 +193,7 @@ aws elbv2 describe-load-balancers --region us-east-2 --query 'LoadBalancers[].Lo
 aws cloudformation list-stacks --region us-east-2 --stack-status-filter DELETE_FAILED --query 'StackSummaries[].StackName'
 ```
 
-Todo tiene que salir vacío. Si hay un stack en `DELETE_FAILED`, bórralo desde la consola de CloudFormation. Mañana revisa Billing.
+Todo tiene que salir vacío: no tiene que quedar ningún cluster, NAT Gateway, IP elástica, disco suelto, balanceador ni stack que no se pudo borrar. Si hay un stack en `DELETE_FAILED`, bórralo desde la consola de CloudFormation. Mañana revisa Billing.
 <!-- /tabs -->
 
 ## Para seguir aprendiendo

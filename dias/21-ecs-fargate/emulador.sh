@@ -1,13 +1,39 @@
 # Camino A de la semana 4: arranca AWS Emulator y apunta el AWS CLI a él.
 # Uso (con "source", no con "bash"): source dias/21-ecs-fargate/emulador.sh
+# Si falta el AWS CLI o el emulador, los instala (en Linux, con sudo, como en el Codespace).
 # Para volver a AWS real, abre una terminal nueva.
 
 PUERTO=9297
 DIR_EMU="$HOME/.aws/emulator/$PUERTO"
+ok() { printf '\033[32m✓\033[0m %s\n' "$1"; }
+falla() { printf '\033[31m✗\033[0m %s\n' "$1"; }
 
+case "$(uname -m)" in
+  x86_64) cli_arch="x86_64"; deb_arch="amd64" ;;
+  aarch64 | arm64) cli_arch="aarch64"; deb_arch="arm64" ;;
+esac
+
+if ! command -v aws >/dev/null && [ "$(uname -s)" = "Linux" ]; then
+  echo "Instalando el AWS CLI v2..."
+  tmp_cli="$(mktemp -d)"
+  curl -fsSLo "$tmp_cli/awscliv2.zip" "https://awscli.amazonaws.com/awscli-exe-linux-${cli_arch}.zip" \
+    && (cd "$tmp_cli" && unzip -q awscliv2.zip && sudo ./aws/install >/dev/null)
+  rm -rf "$tmp_cli"
+fi
+if ! command -v aws >/dev/null; then
+  falla "No encontré el AWS CLI. Instálalo: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+  return 1 2>/dev/null || exit 1
+fi
+
+if ! command -v aws-emulator >/dev/null && [ "$(uname -s)" = "Linux" ] && command -v apt-get >/dev/null; then
+  echo "Instalando AWS Emulator..."
+  tmp_emu="$(mktemp -d)"
+  curl -fsSLo "$tmp_emu/aws-emulator.deb" "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator_${deb_arch}.deb" \
+    && sudo apt-get install -y "$tmp_emu/aws-emulator.deb" >/dev/null 2>&1
+  rm -rf "$tmp_emu"
+fi
 if ! command -v aws-emulator >/dev/null; then
-  echo "❌ No encontré aws-emulator."
-  echo "   💡 En Linux se instala con un .deb o .rpm: https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-linux.html"
+  falla "No encontré aws-emulator. Mira cómo instalarlo: https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-linux.html"
   return 1 2>/dev/null || exit 1
 fi
 
@@ -20,7 +46,7 @@ if ! salud; then
 fi
 
 if ! salud; then
-  echo "❌ El emulador no responde. Mira el log: $HOME/aws-emulator.log"
+  falla "El emulador no responde. Mira el log: $HOME/aws-emulator.log"
   return 1 2>/dev/null || exit 1
 fi
 
@@ -37,7 +63,7 @@ export AWS_DEFAULT_REGION=us-east-2
 export AWS_PAGER=""
 
 if [ "$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" = "000000000000" ]; then
-  echo "✅ Esta terminal habla con AWS Emulator (cuenta 000000000000). Nada de lo que hagas aquí cuesta."
+  ok "Esta terminal habla con AWS Emulator (cuenta 000000000000). Nada de lo que hagas aquí cuesta."
 else
-  echo "❌ El AWS CLI no llega al emulador. Revisa que tengas AWS CLI v2."
+  falla "El AWS CLI no llega al emulador. Revisa que tengas AWS CLI v2."
 fi

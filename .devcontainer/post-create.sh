@@ -73,6 +73,14 @@ curl -fsSLo cosign-checksums.txt "${cosign_base}/cosign_checksums.txt"
 grep " cosign-linux-${arch}\$" cosign-checksums.txt | sha256sum -c -
 sudo install -m 0755 "cosign-linux-${arch}" /usr/local/bin/cosign
 
+# AWS CLI v2 and AWS Emulator (week 4, path A). dias/21-ecs-fargate/emulador.sh also installs them
+# in Codespaces created before this was added.
+case "$arch" in amd64) cli_arch="x86_64" ;; arm64) cli_arch="aarch64" ;; esac
+curl -fsSLo awscliv2.zip "https://awscli.amazonaws.com/awscli-exe-linux-${cli_arch}.zip"
+unzip -q awscliv2.zip
+sudo ./aws/install
+curl -fsSLo aws-emulator.deb "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator_${arch}.deb"
+sudo apt-get install -y ./aws-emulator.deb >/dev/null
 
 cat >> ~/.bashrc <<'BASHRC'
 
@@ -82,4 +90,4 @@ complete -o default -F __start_kubectl k
 source <(helm completion bash)
 BASHRC
 
-echo "Entorno listo: docker, kind ${KIND_VERSION}, kubectl ${KUBECTL_VERSION}, helm ${HELM_VERSION} cloud-provider-kind v${CLOUD_PROVIDER_KIND_VERSION}, trivy v${TRIVY_VERSION}, cosign ${COSIGN_VERSION} y $(codeanding version)."
+echo "Entorno listo: docker, kind ${KIND_VERSION}, kubectl ${KUBECTL_VERSION}, helm ${HELM_VERSION} cloud-provider-kind v${CLOUD_PROVIDER_KIND_VERSION}, trivy v${TRIVY_VERSION}, cosign ${COSIGN_VERSION}, $(aws --version | cut -d' ' -f1), AWS Emulator y $(codeanding version)."

@@ -7,20 +7,30 @@ set -euo pipefail
 usuario="${1:?Uso: ./romper.sh TU_USUARIO (tu usuario de Docker Hub)}"
 
 kubectl create namespace dia20 --dry-run=client -o yaml | kubectl apply -f -
+
+# Primero la quota, y se espera a que Kubernetes calcule su uso: sin eso, los Pods entran sin que la quota los cuente.
+base64 -d <<'MANIFIESTOS' | gunzip | kubectl apply -f -
+H4sIAAAAAAACAyWKuw2AMAwFe09hMQGfzltAQf8UWyJCJFEcmJ9fdbrTocTVqsechK+B9phUeDHP
+Zw02n7mBDmtQNAgxJxwmHL7+mxeEJ2nE2JMXC++2oepL5pLVhbupoxtBB8wgagAAAA==
+MANIFIESTOS
+for _ in $(seq 1 30); do
+  [ -n "$(kubectl -n dia20 get resourcequota cuota -o jsonpath='{.status.hard.pods}' 2>/dev/null)" ] && break
+  sleep 1
+done
+
 base64 -d <<'MANIFIESTOS' | gunzip | sed "s#TU_USUARIO#${usuario}#g" | kubectl apply -f -
-H4sIAAAAAAACA5VUTW/aQBC98ytGXHLpQgiKipxTpFYRUhVcPnKJqmiwp3iVtXe7u0Cp8uM7i7Ex
-mLTKHvwxO/Pe85tZo5FPZJ3URQSbQedVFmkEU3J6bRP6vtYeOzl5TNFj1AEoMKcIkn28fHMGEw6l
-Em+uO85QEtIytGm4Axidugi6w25HCNHBS2yxTi9xKEmFp0ssAAqXpFzJYLU6ZlcCPNlcFuiZ6cFy
-aUxW6nRGiS6CngGn8KNHWbCcUCBatAAyxxWHlmu3W+rf0aA3/LyPJzrPMSh/7rqs+wm6IgnXbSYV
-gbdruoNUw3ZFHsSviQAxhxvIvDdRv4/pJhDoPry9ASWZhisnC7D8hWtyHq/uwCkiA7cBpKDuj5Zx
-aIzr1+59IaP0LmfMCyZWbP93kUEb6ZWNlsFlguzYkN8cKUq8tmVFjj7JvjUgzkFCF3Kj0NOhoCEv
-LHVS265mwoOM0vRmu8KqWsZ1NcahZfPFy2K2uJ+OJ7XhIsAP6kQqNkfmCuk+jl+evk5n48ljvQew
-QbVuuFYuo613TYRaX8w7EYyuR8dkS5jylnOx1UuKGthhKh7IN0OMjT6LoJ8RKp/9Od1qg3PwdLhv
-3z9qM7IbmdAHJ6Vqw2n/T9olyibUroha6T7Xo+XT0HDmXGFBfqsti1z1XkeuJ/VxwB/LrVjzJO4u
-KHdaafGPv0Wl3gSLPjjAZk863xly4bSPixUfVMdnkietfC4/9qfVeYkh2jzvcLX+XWdj1bDwL8Z5
-kKmlBQAA
+H4sIAAAAAAACA5VUwW7iMBC98xUjLr2sobSqhNJTpV1VSFWJCvSyWlVDMkusOrbXNrCs+vE7JiQE
+0u6qPkTJeObNy5tno5XP5Lw0OoHNqPcqdZ5AavJeSQFzDJj0ADSWlECmJOlAh29vMeNgLvHqkkMK
+l6R8TAZwRh2zvaUshgO5UmoM3OnecWlKTpp8RpnRuU9gxCn8GlBqphMLRKctgCxxxaHl2u+W5ncy
+GlyP9/HMlCVG5t/7vuh/gb7I4nNbSEUQ3JpuITewXVEA8WsqQMzhCooQbDIcYr6JDcwQ3t6AssLA
+hZcaHP/hmnzAi1vwisjCTQTR1P/RE0L0sCUcWuuHjXpfySqzKxnzHRHrbv9XkUFb6bWMjsFlhqzY
+NX95UpQF46qKEkNWPLQgzkHiFEqrMNChoEUvLnVS263mhgcalejtccVVj4zrGozDyOaLl8Vscfc0
+mTaCiwg/ahJJb46da6S7NH15/vY0m0wfmz2ADap1S7VqWeOCbyM0/FLeSWB8OT4mO8Kct7xPnVlS
+0sKOrrin0A4xNoYigWFBqELx53SrC87BU3PfdBzTmGVGbiMz+qRT6jGczv9kXKIaQqOKaJjucwM6
+Pg0tZc4Zagpb45jkavA69gNpjgZ/rLZSw07cvcPcG2XEP26Lmr2NEn3SwHbfdL6z5ONpn+gVH1TP
+Z5KdVr1XP/vTmbLCEN0+H/Tq3F1ntmpJ+BfbYgKVNwUAAA==
 MANIFIESTOS
 
 echo
-echo "Listo. La app quedó desplegada en el namespace dia20. ¿Funciona? 🙂"
+echo "Listo. La app quedó desplegada en el namespace dia20. ¿Funciona?"
 echo "Prueba: kubectl -n dia20 logs cliente --tail=5"
